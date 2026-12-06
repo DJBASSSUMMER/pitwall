@@ -1,0 +1,9 @@
+{
+  "name": "pitwall-server",
+  "version": "1.2.6-pi.1",
+  "private": true,
+  "description": "Pitwall Beta v1.2.6 server for Raspberry Pi (no outside packages)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
