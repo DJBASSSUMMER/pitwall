@@ -26,7 +26,34 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+# "Update now" button (Stream Deck / owner tools): Pitwall drops data/update-request,
+# systemd sees it and runs pitwall-update as root.
+DATA_DIR="$(sed -n 's/^Environment=PITWALL_DATA=\(.*\)$/\1/p' /etc/systemd/system/pitwall.service 2>/dev/null | head -n1)"; DATA_DIR="${DATA_DIR:-/opt/pitwall/data}"
+cat > /etc/systemd/system/pitwall-update-request.path <<UNIT
+[Unit]
+Description=Watch for a Pitwall "update now" request
+[Path]
+PathExists=$DATA_DIR/update-request
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > /etc/systemd/system/pitwall-update-request.service <<UNIT
+[Unit]
+Description=Run a requested Pitwall update
+[Service]
+Type=oneshot
+ExecStartPre=/bin/rm -f $DATA_DIR/update-request
+ExecStart=/usr/local/bin/pitwall-update
+UNIT
+# "Restart" button: Pitwall exits and systemd brings it straight back.
+mkdir -p /etc/systemd/system/pitwall.service.d
+cat > /etc/systemd/system/pitwall.service.d/restart.conf <<'UNIT'
+[Service]
+Restart=always
+RestartSec=2
+UNIT
 systemctl daemon-reload
 systemctl enable --now pitwall-update.timer
+systemctl enable --now pitwall-update-request.path
 echo "Nightly updates are on. Checking now..."
 /usr/local/bin/pitwall-update --force

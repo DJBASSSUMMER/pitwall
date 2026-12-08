@@ -26,6 +26,14 @@ OPTIONAL: EMAIL FOR UPDATE POSTS (Resellers page)
     PITWALL_PUBLIC_URL=https://pitwall.stingrayproductions.com
   Without it, the popup still works; "No email" is the option to pick.
 
+STREAM DECK / SERVER HEALTH
+  GET  /pitwall/app/api/system           (admin/editor) Pi CPU, temperature, memory,
+                                          disk, network, pings, tunnel, version, update status
+  POST /pitwall/app/api/system/control   (owner) {"action":"restart"|"update"|"sync-all"}
+  Restart and "update now" need the one-time installer run again (it adds the
+  pitwall-update-request watcher and Restart=always for the pitwall service):
+    curl -fsSL https://raw.githubusercontent.com/DJBASSSUMMER/pitwall/main/pi-server/install-updates.sh | sudo bash
+
 NOTES
   - MyGeotab passwords are stored encrypted (key in data/secret.key).
   - Starts empty: reconnect MyGeotab databases on the Data page and
