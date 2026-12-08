@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Geotab = require('./geotab.js');
+const System = require('./system.js');
 
 const PORT = +process.env.PORT || 3000;
 const DATA_DIR = process.env.PITWALL_DATA || path.join(__dirname, 'data');
@@ -447,6 +448,24 @@ async function route(req, res, method, p, b) {
   }
   if (p === 'geotab/info') { if (u.role === 'customer') return [403, { error: 'Not allowed for this account.' }]; return [200, { syncMinutes: SYNC_MINUTES, syncing: !!syncing[ws] }]; }
   if (p === 'backups') { if (u.role === 'customer') return [403, { error: 'Not allowed for this account.' }]; return [200, backupInfo()]; }
+
+  /* Pi health (Stream Deck plugin, admin tools) */
+  if (p === 'system' && method === 'GET') {
+    if (u.role !== 'admin' && u.role !== 'editor') return [403, { error: 'Only admins and editors can see server health.' }];
+    let storeBytes = null; try { storeBytes = fs.statSync(STORE).size; } catch (e) {}
+    const hour = Date.now() - 3600e3;
+    return [200, System.snapshot({ pitwall: { users: S.users.length, sessions: Object.keys(S.sessions).length, activeSessions: Object.values(S.sessions).filter(x => x.at > hour).length,
+      liveViewers: streams.length, workspaces: Object.keys(S.workspaces).length, storeBytes, syncing: Object.keys(syncing).length, backups: backupInfo().local } })];
+  }
+  if (p === 'system/control' && method === 'POST') {
+    if (!c.base.owner) return [403, { error: 'Only the Pitwall owner can do this.' }];
+    if (b.action === 'restart') { save(true); setTimeout(() => process.exit(1), 300); return [200, { ok: true, message: 'Restarting…' }]; }
+    if (b.action === 'update') {   // picked up by pitwall-update-request.path (installed by install-updates.sh), which runs pitwall-update as root
+      fs.writeFileSync(path.join(DATA_DIR, 'update-request'), iso()); return [200, { ok: true, message: 'Update requested' }];
+    }
+    if (b.action === 'sync-all') { let n = 0; for (const id of Object.keys(S.workspaces)) if (W(id).status === 'active') { runSync(id).catch(() => {}); n++; } return [200, { ok: true, workspaces: n }]; }
+    return [400, { error: 'Unknown action' }];
+  }
 
   /* owner: resellers and beta updates */
   if (p.startsWith('owner/')) {
